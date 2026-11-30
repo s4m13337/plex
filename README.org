@@ -11,7 +11,7 @@ Clone this repository and create a virtual environment, followed by the installa
 #+BEGIN_SRC python
 python3 -m venv .venv
 source .venv/bin/activate
-pip3 install -r requirements.txt
+uv python run plex.py
 #+END_SRC
 
 ** Tasks
