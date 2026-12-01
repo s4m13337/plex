@@ -5,11 +5,11 @@ import pkgutil
 import sys
 import tools
 import urllib.request
+import config
 from stash import *
 
-env = load_env()
-chat_url = env.get("CHAT_URL", "http://localhost:9931/v1/chat/completions")
-username = env.get("USERNAME", "USER").upper()
+chat_url = getattr(config, "CHAT_URL", "http://localhost:9931/v1/chat/completions")
+username = getattr(config, "USERNAME", "USER").upper()
 
 toolbox = {}
 for _, module_name, _ in pkgutil.iter_modules(tools.__path__):

@@ -1,17 +1,5 @@
 import json
 
-def load_env():
-    env = {}
-    try:
-        with open(".env", "r") as file:
-            for line in file:
-                k, v = line.strip().split("=", maxsplit=1)
-                env[k] = v
-        return env
-    except Exception as e:
-        print(e)
-        sys.exit()
-
 def parse_sse_line(raw_line):
     line = raw_line.decode("utf-8").strip()
     status = "ok"
