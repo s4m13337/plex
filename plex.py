@@ -5,18 +5,7 @@ import pkgutil
 import sys
 import tools
 import urllib.request
-
-def load_env():
-    env = {}
-    try:
-        with open(".env", "r") as file:
-            for line in file:
-                k, v = line.strip().split("=", maxsplit=1)
-                env[k] = v
-        return env
-    except Exception as e:
-        print(e)
-        sys.exit()
+from stash import *
 
 env = load_env()
 chat_url = env.get("CHAT_URL", "http://localhost:9931/v1/chat/completions")
@@ -30,6 +19,7 @@ tools_schema = []
 for tool in toolbox:
     tools_schema.append(toolbox[tool].schema)
 
+# To be loaded from file later
 system_prompt = """
 You are a helpful assistant. Your job is to answer user's queries precisely.
 """
@@ -62,42 +52,22 @@ while True:
     try:
         with urllib.request.urlopen(r) as response:
             for raw_line in response:
-                line = raw_line.decode("utf-8").strip()
-                if not line.startswith("data: "):
-                    continue
+                status, data = parse_sse_line(raw_line)
+                if status == "continue": continue
+                if status == "break": break
 
-                event = line[5:].strip()
-                if event == "[DONE]":
-                    break
-        
-                data = json.loads(event)
+                choice = data.get("choices")[0]
+                if choice.get("finish_reason") == "stop": break
 
-                choice = data["choices"][0]
-                if choice["finish_reason"] == "stop":
-                    break
-
-                delta = choice["delta"]
-
+                delta = choice.get("delta")
+                
                 tool_calls_stream = delta.get("tool_calls")
-                if tool_calls_stream:
-                    for i, tool_call in enumerate(tool_calls_stream):
-                        if i not in tool_calls:
-                            tool_calls[i] = {"id": "", "name": "", "args": ""}
-                        fn = tool_call.get("function")
-                        if fn.get("name"):
-                            tool_calls[i]["id"] = tool_call.get("id")
-                            tool_calls[i]["name"] = fn.get("name")
-                        if fn.get("arguments"):
-                            tool_calls[i]["args"] += fn.get("arguments")
+                if tool_calls_stream: parse_tool_calls_stream(tool_calls_stream, tool_calls)
 
                 if choice.get("finish_reason") == "tool_calls":
-                    for i in tool_calls.values():
-                        fn = toolbox[i["name"]]
-                        args = i["args"]
-                        result = fn.run(args)
-                        messages.append({"role": "tool", "tool_call_id": i["id"], "content": result})
-                    mode = "tool_call"
-                    skip_rest = True
+                    collect_tool_call_messages(toolbox, tool_calls, messages)
+                    mode = "tool_call" # Switch to tool call mode to prevent user input in next iteration
+                    skip_rest = True # Flag to skip the rest of outer loop
                     break
 
                 content = delta.get("content")
