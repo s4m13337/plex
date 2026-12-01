@@ -19,10 +19,7 @@ tools_schema = []
 for tool in toolbox:
     tools_schema.append(toolbox[tool].schema)
 
-# To be loaded from file later
-system_prompt = """
-You are a helpful assistant. Your job is to answer user's queries precisely.
-"""
+system_prompt = read_system_prompt("system.org")
 
 messages = [{"role": "system", "content": system_prompt}]
 mode = "chat"

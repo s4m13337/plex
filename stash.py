@@ -1,5 +1,9 @@
 import json
 
+def read_system_prompt(filename):
+    with open(filename, "r", encoding="utf-8") as f:
+        return f.read()
+
 def parse_sse_line(raw_line):
     line = raw_line.decode("utf-8").strip()
     status = "ok"
