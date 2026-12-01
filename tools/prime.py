@@ -13,7 +13,7 @@ schema = {
                     "description": "The nth of the prime number to be computed"
                 }
             },
-            "required": ["command"]
+            "required": ["n"]
         }
     }
 }
