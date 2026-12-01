@@ -29,9 +29,23 @@ def parse_tool_calls_stream(tool_calls_stream, tool_calls):
             tool_calls[i]["args"] += fn.get("arguments")
 
 def collect_tool_call_messages(toolbox, tool_calls, messages):
+
+    assistant_tool_calls = []
+    for i in tool_calls.values():
+        assistant_tool_calls.append({
+            "id": i["id"],
+            "type": "function",
+            "function": {
+                "name": i["name"],
+                "arguments": i["args"]
+            }
+        })
+    messages.append({"role": "assistant", "content": None, "tool_calls": assistant_tool_calls})
+
     for i in tool_calls.values():
         fn = toolbox[i["name"]]
         args = i["args"]
         result = fn.run(args)
         messages.append({"role": "tool", "tool_call_id": i["id"], "content": result})
+        print(messages)
 

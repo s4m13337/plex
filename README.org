@@ -6,7 +6,7 @@ PLEX is a simple AI Assistant written in python. It supports converstaions, tool
 
 ** Setup
 
-Clone this repository and create a virtual environment, followed by the installation of the required packages.
+Clone this repository and create a virtual environment, followed by the installation of the required packages. However, since this package so far does not require any external packages, it can be run directly without requiring any virtual environment as it does not affect the existing python setup that is provided by the operting system.
 
 #+BEGIN_SRC python
 python3 -m venv .venv
@@ -15,9 +15,9 @@ uv python run plex.py
 #+END_SRC
 
 ** Tasks
-*** DONE Tool calling
-*** TODO Refactor mainloop code
-*** TODO Web search
+*** TODO Load system prompt from file
+*** TODO Setup tool execution confirmation
+*** TODO Saving conversations
 *** TODO Tool addition (script to generate to new tools template)
 *** TODO RAG
 *** TODO Skills
