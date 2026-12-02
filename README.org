@@ -15,10 +15,11 @@ uv python run plex.py
 #+END_SRC
 
 ** Tasks
-*** TODO Setup tool execution confirmation
-*** TODO Saving conversations (Database or Files?)
-*** TODO Memory
+*** TODO Refactor database code in mainloop
+*** TODO Refactor user inputs code
+*** TODO Update conversation title
 *** TODO Tool addition (script to generate to new tools template)
 *** TODO RAG
 *** TODO Skills
 *** TODO Calendar tool
+*** TODO Setup tool execution confirmation

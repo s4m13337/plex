@@ -2,6 +2,7 @@ import importlib
 import json
 import os
 import pkgutil
+import re
 import sqlite3
 import sys
 import tools
@@ -43,13 +44,57 @@ while True:
             print("Goodbye! See you soon")
             sys.exit(0)
 
+            
+        if user_input == "/delete" :
+            conversations = db_load_conv_list(con)
+            if not conversations: continue
+            while True:
+                conv_choice = input(f"Select conversation(s): ").strip()
+
+                if conv_choice == "all":
+                    db_delete_conv(con, "all")
+                    print("Deleted all conversations")
+                    break
+
+                match_single = re.fullmatch(r"(\d+)", conv_choice)
+                if match_single:
+                    i = int(match_single.groups()[0])
+                    if 1 <= i <= len(conversations):
+                        db_delete_conv(con, conversations[i-1][0])
+                        print(f"Deleted conversation {i}.")
+                        break
+                    else:
+                        print("Invalid choice")
+                        continue
+
+                match_range = re.fullmatch(r"(\d+)\s*-\s*(\d+)", conv_choice)
+                if match_range:
+                    (start, end) = map(int, match_range.groups())
+                    if 1 <= start and end <= len(conversations):
+                        for i in range(start, end+1):
+                            db_delete_conv(con, conversations[i-1][0])
+                        print(f"Deleting conversations from {start} to {end}")
+                        break
+                    else:
+                        print("Invalid choice")
+                        continue
+
+                match_list = re.fullmatch(r"\d+(?:\s*,\s*\d+)+", conv_choice)    
+                if match_list:
+                    items = conv_choice.split(",")
+                    for i in items:
+                        if 1 <= int(i) <= len(conversations):
+                            db_delete_conv(con, conversations[int(i)-1][0])
+                            print(f"Deleted conversation {i}")
+                        else:
+                            print(f"Conversation {i} not found. Skipping.")
+                    break        
+            continue
+
         if user_input == "/load" :
             # query conversations table
-            res = cur.execute("SELECT * FROM conversations")
-            conversations = res.fetchall()
-            print("Which conversation would you like to load?")
-            for i, conv in enumerate(conversations):
-                print(f"{i+1} - {conv[1]}")
+            conversations = db_load_conv_list(con)
+            if not conversations: continue
             
             while True:
                 try:
@@ -76,8 +121,6 @@ while True:
                     print(f"PLEX\t>>> {body["content"]}")
                 
             new_chat_q = False
-            if not conversations:
-                print("No conversations found")
             continue
 
         if new_chat_q:

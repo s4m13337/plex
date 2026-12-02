@@ -6,10 +6,24 @@ def clear_screen():
 
 def print_help():
     print("""
-    /help - Print this help
-    /load - Load a previous conversation
-    /quit - Quit PLEX
+    /help   - Print this help
+    /delete - Delete a conversation
+    /load   - Load a previous conversation
+    /quit   - Quit PLEX
 """)
+
+def db_load_conv_list(con):
+    cur = con.cursor()
+    res = cur.execute("SELECT * FROM conversations")
+    conversations = res.fetchall()
+    if not conversations:
+        print("No conversations found")
+    else:
+        print("List of saved conversations")
+        for i, conv in enumerate(conversations):
+            print(f"{i+1} - {conv[1]}")
+    return conversations
+            
 
 def db_insert_conv(con, title):
     cur = con.cursor()
@@ -25,6 +39,17 @@ def db_insert_message(con, conv_id, message):
     )
     con.commit()
 
+def db_delete_conv(con, conv_id):
+    cur = con.cursor()
+    if conv_id == "all":
+        cur.execute("DELETE FROM conversations")
+    else:
+        cur.execute(
+            "DELETE FROM conversations WHERE id = ?",
+            (conv_id,)
+        )
+    con.commit()
+    
 def read_system_prompt(filename):
     with open(filename, "r", encoding="utf-8") as f:
         return f.read()
