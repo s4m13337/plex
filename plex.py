@@ -116,7 +116,7 @@ while True:
                 if tool_calls_stream: parse_tool_calls_stream(tool_calls_stream, tool_calls)
 
                 if choice.get("finish_reason") == "tool_calls":
-                    collect_tool_call_messages(toolbox, tool_calls, messages)
+                    collect_tool_call_messages(toolbox, tool_calls, con, conv_id, messages)
                     mode = "tool_call" # Switch to tool call mode to prevent user input in next iteration
                     skip_rest = True # Flag to skip the rest of outer loop
                     break

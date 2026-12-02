@@ -11,6 +11,20 @@ def print_help():
     /quit - Quit PLEX
 """)
 
+def db_insert_conv(con, title):
+    cur = con.cursor()
+    res = cur.execute("INSERT INTO conversations (title) VALUES(?)", (title,))
+    con.commit()
+    return res.lastrowid
+
+def db_insert_message(con, conv_id, message):
+    cur = con.cursor()
+    cur.execute(
+        "INSERT INTO messages (conversation_id, body) VALUES (?, ?)",
+        (conv_id, json.dumps(message))
+    )
+    con.commit()
+
 def read_system_prompt(filename):
     with open(filename, "r", encoding="utf-8") as f:
         return f.read()
@@ -43,8 +57,7 @@ def parse_tool_calls_stream(tool_calls_stream, tool_calls):
         if fn.get("arguments"):
             tool_calls[i]["args"] += fn.get("arguments")
 
-def collect_tool_call_messages(toolbox, tool_calls, messages):
-
+def collect_tool_call_messages(toolbox, tool_calls, con, conv_id, messages):
     assistant_tool_calls = []
     for i in tool_calls.values():
         assistant_tool_calls.append({
@@ -55,25 +68,14 @@ def collect_tool_call_messages(toolbox, tool_calls, messages):
                 "arguments": i["args"]
             }
         })
-    messages.append({"role": "assistant", "content": None, "tool_calls": assistant_tool_calls})
+    assistant_tool_calls_message = {"role": "assistant", "content": None, "tool_calls": assistant_tool_calls}
+    messages.append(assistant_tool_calls_message)
+    db_insert_message(con, conv_id, assistant_tool_calls_message)
 
     for i in tool_calls.values():
         fn = toolbox[i["name"]]
         args = i["args"]
         result = fn.run(args)
-        messages.append({"role": "tool", "tool_call_id": i["id"], "content": result})
-        print(messages)
-
-def db_insert_conv(con, title):
-    cur = con.cursor()
-    res = cur.execute("INSERT INTO conversations (title) VALUES(?)", (title,))
-    con.commit()
-    return res.lastrowid
-
-def db_insert_message(con, conv_id, message):
-    cur = con.cursor()
-    cur.execute(
-        "INSERT INTO messages (conversation_id, body) VALUES (?, ?)",
-        (conv_id, json.dumps(message))
-    )
-    con.commit()
+        tool_message = {"role": "tool", "tool_call_id": i["id"], "content": result}
+        messages.append(tool_message)
+        db_insert_message(con, conv_id, tool_message)
