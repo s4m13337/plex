@@ -1,4 +1,15 @@
 import json
+import os
+
+def clear_screen():
+    os.system("clear")
+
+def print_help():
+    print("""
+    /help - Print this help
+    /load - Load a previous conversation
+    /quit - Quit PLEX
+""")
 
 def read_system_prompt(filename):
     with open(filename, "r", encoding="utf-8") as f:
@@ -53,3 +64,16 @@ def collect_tool_call_messages(toolbox, tool_calls, messages):
         messages.append({"role": "tool", "tool_call_id": i["id"], "content": result})
         print(messages)
 
+def db_insert_conv(con, title):
+    cur = con.cursor()
+    res = cur.execute("INSERT INTO conversations (title) VALUES(?)", (title,))
+    con.commit()
+    return res.lastrowid
+
+def db_insert_message(con, conv_id, message):
+    cur = con.cursor()
+    cur.execute(
+        "INSERT INTO messages (conversation_id, body) VALUES (?, ?)",
+        (conv_id, json.dumps(message))
+    )
+    con.commit()
