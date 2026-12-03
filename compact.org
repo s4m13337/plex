@@ -1,0 +1,1 @@
+Summarize the conversation so far in 50 to 100 words. Retain the information about all important points, especially if the user has asked to remember something. Discard any redundant and unnecessary information. Begin the summary by saying: "This is a summary of the conversation so far:" and present the summary.
