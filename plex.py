@@ -3,18 +3,23 @@ import json
 import os
 import pkgutil
 import re
+import readline
 import sqlite3
+import signal
 import sys
 import tools
 import urllib.request
 import config
 from stash import *
 
+signal.signal(signal.SIGINT, handle_sigint)
+
 chat_url = getattr(config, "CHAT_URL", "http://localhost:9931/v1/chat/completions")
 username = getattr(config, "USERNAME", "USER").upper()
 db_name = getattr(config, "DB_NAME", "plex.db")
 
 con = sqlite3.connect(db_name)
+con.execute("PRAGMA foreign_keys = ON")
 cur = con.cursor()
 
 toolbox = {}
@@ -25,109 +30,58 @@ tools_schema = []
 for tool in toolbox:
     tools_schema.append(toolbox[tool].schema)
 
-system_prompt = read_system_prompt("system.org")
+system_prompt = read_prompt("system.org")
 
 messages = [{"role": "system", "content": system_prompt}]
-mode = "chat"
-new_chat_q = True
+state = {
+    "db": con, # Database connection handle
+    "mode": "chat", # Check if the current iteration is in chat mode or tool call mode
+    "new_chat_q": True, # Flag to check if current chat is new or restored via /load
+    "conv_id": None, # Keep track of the loaded conversation ID
+    "messages": [{"role": "system", "content": read_prompt("system.org")}],
+    "username": username,
+    "skip_rest": False
+}
+
+
+mode = "chat"     
+new_chat_q = True 
+conv_id = None    
+
 while True:
-    skip_rest = False
+    state["skip_rest"] = False
     if mode == "chat":
-        user_input = input(f"{username}\t>>> ")
-        print("PLEX\t>>> ", end="")
-
-        if user_input == "/help":
-            print_help()
-            continue
-
-        if user_input == "/quit" :
-            print("Goodbye! See you soon")
-            sys.exit(0)
-
-            
-        if user_input == "/delete" :
-            conversations = db_load_conv_list(con)
-            if not conversations: continue
-            while True:
-                conv_choice = input(f"Select conversation(s): ").strip()
-
-                if conv_choice == "all":
-                    db_delete_conv(con, "all")
-                    print("Deleted all conversations")
-                    break
-
-                match_single = re.fullmatch(r"(\d+)", conv_choice)
-                if match_single:
-                    i = int(match_single.groups()[0])
-                    if 1 <= i <= len(conversations):
-                        db_delete_conv(con, conversations[i-1][0])
-                        print(f"Deleted conversation {i}.")
-                        break
-                    else:
-                        print("Invalid choice")
-                        continue
-
-                match_range = re.fullmatch(r"(\d+)\s*-\s*(\d+)", conv_choice)
-                if match_range:
-                    (start, end) = map(int, match_range.groups())
-                    if 1 <= start and end <= len(conversations):
-                        for i in range(start, end+1):
-                            db_delete_conv(con, conversations[i-1][0])
-                        print(f"Deleting conversations from {start} to {end}")
-                        break
-                    else:
-                        print("Invalid choice")
-                        continue
-
-                match_list = re.fullmatch(r"\d+(?:\s*,\s*\d+)+", conv_choice)    
-                if match_list:
-                    items = conv_choice.split(",")
-                    for i in items:
-                        if 1 <= int(i) <= len(conversations):
-                            db_delete_conv(con, conversations[int(i)-1][0])
-                            print(f"Deleted conversation {i}")
-                        else:
-                            print(f"Conversation {i} not found. Skipping.")
-                    break        
-            continue
-
-        if user_input == "/load" :
-            # query conversations table
-            conversations = db_load_conv_list(con)
-            if not conversations: continue
-            
-            while True:
-                try:
-                    conv_choice = int(input(f"Select conversation [1-{len(conversations)}]: "))
-                    if 1 <= conv_choice <= len(conversations): break
-                    print(f"Choice must be in range [1-{len(conversations)}].")
-                except Exception as e:
-                    print("Enter valid choice")
-
-            conv_selected = conversations[conv_choice-1]
-            conv_id = conv_selected[0]
-            
-            # reconstruct conversation
-            conv_body = cur.execute("SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at, id", (conv_id,)).fetchall()
-            messages = []
-            clear_screen()
-            for b in conv_body:
-                body = json.loads(b[2])
-                messages.append(body)
-                role = body["role"]
-                if role == "user":
-                    print(f"{username}\t>>> {body["content"]}")
-                if (role == "assistant" and body["content"] != None):
-                    print(f"PLEX\t>>> {body["content"]}")
-                
-            new_chat_q = False
-            continue
-
+        cmd = input(f"{username}\t>>> ")
+        print("PLEX\t>>> ", end="", flush=True)
+        
+        if "/new"    == cmd: cmd_new(state); continue
+        if "/help"   == cmd: cmd_help(); continue
+        if "/exit"   == cmd or "/quit" == cmd : cmd_exit()
+        if "/delete" == cmd: cmd_delete(state); continue
+        if "/load"   == cmd: cmd_load(state); continue
+        if "/rename" == cmd: cmd_rename(state); continue    
+        
         if new_chat_q:
             title = user_input[:32] + "..."
             conv_id = db_insert_conv(con, title)
             db_insert_message(con, conv_id, messages[0])
             new_chat_q = False
+
+        if user_input == "/compact":
+            user_input = read_prompt("compact.org")
+            user_message = {"role": "user", "content": user_input}
+            messages.append(user_message)
+            payload = json.dumps({"messages": messages}).encode("utf-8")
+            r = urllib.request.Request(
+                url=chat_url,
+                method="POST",
+                headers={"Content-Type": "application/json"},
+                data=payload
+            )
+            with urllib.request.urlopen(r) as response:
+                print(json.load(response))
+            sys.exit(0)
+            
 
         user_message = {"role": "user", "content": user_input}
         db_insert_message(con, conv_id, user_message)
@@ -173,7 +127,7 @@ while True:
         print(e)
         sys.exit()
 
-    if skip_rest == True:
+    if state["skip_rest"] == True:
         continue
 
     print("") # Insert a new line
